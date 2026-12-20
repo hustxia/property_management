@@ -1,5 +1,9 @@
-# 本仓库只包含物业管理系统的前后端代码，其余示例工程不提交
+# 本仓库只包含物业管理系统的前后端代码与 README 配图，其余示例工程不提交
 /*
 !/.gitignore
+!/README.md
+!/docs/
+/docs/*
+!/docs/images/
 !/property_management-server/
 !/property_management-web/
