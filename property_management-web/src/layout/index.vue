@@ -68,6 +68,19 @@
         <div class="header-right">
           <span class="today">{{ today }}</span>
           <span class="split"></span>
+          <el-dropdown trigger="click" class="density-dropdown" @command="onDensityCommand">
+            <div class="header-icon" title="表格密度"><el-icon><Operation /></el-icon></div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="default">
+                  <span class="density-opt" :class="{ 'is-on': density === 'default' }">默认行高</span>
+                </el-dropdown-item>
+                <el-dropdown-item command="compact">
+                  <span class="density-opt" :class="{ 'is-on': density === 'compact' }">紧凑行高</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-tooltip content="通知公告" placement="bottom">
             <div class="header-icon"><el-icon><Bell /></el-icon><span class="bell-dot"></span></div>
           </el-tooltip>
@@ -140,6 +153,7 @@ export default {
       keyword: '',
       collapsed: false,
       openKey: '',
+      density: localStorage.getItem('pm.table.density') === 'compact' ? 'compact' : 'default',
       today: new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
     }
   },
@@ -180,8 +194,17 @@ export default {
       }
     }
   },
-  mounted() { this.syncOpenGroup() },
+  mounted() { this.syncOpenGroup(); this.applyDensity() },
   methods: {
+    onDensityCommand(command) {
+      this.density = command
+      localStorage.setItem('pm.table.density', command)
+      this.applyDensity()
+      ElMessage.success(command === 'compact' ? '已切换为紧凑行高' : '已切换为默认行高')
+    },
+    applyDensity() {
+      document.body.classList.toggle('table-compact', this.density === 'compact')
+    },
     onUserCommand(command) {
       if (command === 'logout') this.handleLogout()
     },
@@ -237,6 +260,13 @@ export default {
   --el-color-primary-dark-2: color-mix(in srgb, var(--el-color-primary) 80%, black);
 }
 .layout { display: flex; height: 100vh; overflow: hidden; background: #f6f8fc; }
+
+/* ---------- 表格密度（全站生效，顶栏可切换） ---------- */
+body.table-compact .el-table th.el-table__cell,
+body.table-compact .el-table td.el-table__cell { padding: 3px 0; }
+body.table-compact .el-table .cell { line-height: 18px; }
+body.table-compact .data-table { font-size: 12px; }
+.density-opt.is-on { font-weight: 600; color: var(--el-color-primary); }
 
 /* ---------- 左侧菜单 ---------- */
 .sidebar {

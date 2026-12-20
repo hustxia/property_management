@@ -6,12 +6,15 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import store from './store'
+import listPageMixin from './mixins/listPage'
 
 const app = createApp(App)
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
 app.use(ElementPlus, { size: 'small', locale: zhCn })
+// 列表页通用体验：分页条数记忆、筛选条件记忆、页码越界回退（只对具备 query+filters+list 的页面生效）
+app.mixin(listPageMixin)
 // V6.4 按钮级权限：v-hasPermi="['demo_fee:add']"，命中任一即显示；超管 *:*:* 直通
 app.directive('hasPermi', {
   mounted(el, binding) {
