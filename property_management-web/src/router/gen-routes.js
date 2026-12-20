@@ -149,6 +149,7 @@ export default [
         component: GroupView,
         meta: { title: '经营分析', i18nKey: 'menu.property_management.analysis' },
         children: [
+          { path: 'property_data_board/list', name: 'PropertyDataBoard', component: () => import('@/views/property_data_board/index.vue'), meta: { title: '数据看板与报表' } },
           { path: 'property_ticket_stat/list', name: 'PropertyTicketStat', component: () => import('@/views/property_ticket_stat/index.vue'), meta: { title: '工单统计' } },
           { path: 'property_energy_stat/list', name: 'PropertyEnergyStat', component: () => import('@/views/property_energy_stat/index.vue'), meta: { title: '能耗统计' } },
           { path: 'property_asset_analysis/list', name: 'PropertyAssetAnalysis', component: () => import('@/views/property_asset_analysis/index.vue'), meta: { title: '资产分析' } },
