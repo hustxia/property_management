@@ -212,7 +212,14 @@ public class PrintRenderService {
         Context ctxTh = new Context(Locale.SIMPLIFIED_CHINESE);
         ctxTh.setVariables(vars);
         try {
-            return engine.process(template.getHtmlContent(), ctxTh);
+            String html = engine.process(template.getHtmlContent(), ctxTh);
+            String styleTag = "<style type=\"text/css\">\n" + baseCss(template) + "\n"
+                    + (template.getCssContent() == null ? "" : template.getCssContent()) + "\n</style>";
+            int headEnd = html.toLowerCase(Locale.ROOT).indexOf("</head>");
+            if (headEnd >= 0) {
+                return html.substring(0, headEnd) + styleTag + html.substring(headEnd);
+            }
+            return "<!DOCTYPE html><html><head>" + styleTag + "</head><body>" + html + "</body></html>";
         } catch (Exception e) {
             log.warn("Thymeleaf 渲染失败 template={}: {}", template.getTemplateCode(), e.getMessage());
             throw PrintException.server("打印模板渲染失败：" + template.getTemplateCode());
@@ -225,11 +232,20 @@ public class PrintRenderService {
         css.append(" @bottom-center { content: \"第 \" counter(page) \" 页 / 共 \" counter(pages) \" 页\"; ")
                 .append("font-family: ").append(FONT_FAMILY).append("; font-size: 7.5pt; color: #94a3b8; } ");
         css.append(" }\n");
+        css.append("* { box-sizing: border-box; }\n");
         css.append("html, body { margin: 0; padding: 0; }\n");
         css.append("body, table, td, th, div, span, p, li, h1, h2, h3, h4, h5, h6, b, strong, small, label { font-family: \"")
                 .append(FONT_FAMILY).append("\"; }\n");
-        css.append("body { font-size: 9pt; color: #1f2937; line-height: 1.45; -fs-font-size-adjust: none; }\n");
-        css.append("table { border-collapse: collapse; }\n");
+        css.append("body { font-size: 9pt; color: #1f2937; line-height: 1.5; -fs-font-size-adjust: none; }\n");
+        css.append("table { border-collapse: collapse; -fs-table-paginate: paginate; }\n");
+        css.append("thead { display: table-header-group; }\n");
+        css.append("tfoot { display: table-footer-group; }\n");
+        css.append("tr, .org-line, .doc-title, .sign, .sign-row, .foot-line { page-break-inside: avoid; break-inside: avoid; }\n");
+        css.append("h1, h2, h3, .doc-title, .section-title { page-break-after: avoid; break-after: avoid; }\n");
+        css.append("p, li { orphans: 3; widows: 3; }\n");
+        css.append("td, th, p, li, .poster-body { word-wrap: break-word; }\n");
+        css.append(".num { white-space: nowrap; font-variant-numeric: tabular-nums; }\n");
+        css.append(".foot-line { clear: both; }\n");
         css.append("img { border: 0; }\n");
         return css.toString();
     }
