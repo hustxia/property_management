@@ -29,6 +29,10 @@ public class PropertyRepairApiPerms implements ApiPermContributor {
         m.put("POST /property_repair/import", "property_management_property_repair:add");
         m.put("POST /property_repair/save-with-children", "property_management_property_repair:edit");
         m.put("DELETE /property_repair/{id}", "property_management_property_repair:remove");
+        // 流转动作（受理/完成/复核）属于修改类操作，复用 edit 权限点
+        m.put("POST /property_repair/{id}/accept", "property_management_property_repair:edit");
+        m.put("POST /property_repair/{id}/finish", "property_management_property_repair:edit");
+        m.put("POST /property_repair/{id}/review", "property_management_property_repair:edit");
         return m;
     }
 }

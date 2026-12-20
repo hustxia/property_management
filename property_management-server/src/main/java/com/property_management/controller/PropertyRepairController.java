@@ -68,6 +68,7 @@ public class PropertyRepairController {
 public Result<Page<PropertyRepairVO>> page(@RequestBody PropertyRepairPageDTO dto) {
     Page<PropertyRepair> page = new Page<>(dto.getPageNum(), dto.getPageSize());
     LambdaQueryWrapper<PropertyRepair> wrapper = new LambdaQueryWrapper<>();
+    applyFilters(wrapper, dto);
         wrapper.orderByDesc(PropertyRepair::getId);
     propertyRepairService.page(page, wrapper);
     Page<PropertyRepairVO> voPage = new Page<>();
@@ -89,8 +90,7 @@ public ResponseEntity<byte[]> export(@RequestBody(required = false) PropertyRepa
     // 复用列表页的筛选口径：导出的行必须和用户在页面上看到的一致，
     // 否则「筛出 20 条、导出 2000 条」会被当成 bug。
     LambdaQueryWrapper<PropertyRepair> wrapper = new LambdaQueryWrapper<>();
-    if (query != null) {
-    }
+    applyFilters(wrapper, query);
     wrapper.orderByDesc(PropertyRepair::getId);
     List<PropertyRepair> rows = propertyRepairService.list(wrapper);
     try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
@@ -223,4 +223,156 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    /**
+     * 列表与导出共用的筛选口径：两处必须走同一段代码，
+     * 否则「页面筛出 20 条、导出 2000 条」会被当成 bug。
+     */
+    private static void applyFilters(LambdaQueryWrapper<PropertyRepair> wrapper, PropertyRepairPageDTO query) {
+        if (query == null) {
+            return;
+        }
+        if (StringUtils.hasText(query.getRepairNo())) {
+            wrapper.like(PropertyRepair::getRepairNo, query.getRepairNo().trim());
+        }
+        if (query.getHouseId() != null) {
+            wrapper.eq(PropertyRepair::getHouseId, query.getHouseId());
+        }
+        if (StringUtils.hasText(query.getRepairType())) {
+            wrapper.eq(PropertyRepair::getRepairType, query.getRepairType().trim());
+        }
+        if (query.getHandleStatus() != null) {
+            wrapper.eq(PropertyRepair::getHandleStatus, query.getHandleStatus());
+        }
+        if (query.getUrgency() != null) {
+            wrapper.eq(PropertyRepair::getUrgency, query.getUrgency());
+        }
+        if (StringUtils.hasText(query.getSource())) {
+            wrapper.eq(PropertyRepair::getSource, query.getSource().trim());
+        }
+        if (query.getPriority() != null) {
+            wrapper.eq(PropertyRepair::getPriority, query.getPriority());
+        }
+        if (query.getOwnerId() != null) {
+            wrapper.eq(PropertyRepair::getOwnerId, query.getOwnerId());
+        }
+        if (StringUtils.hasText(query.getKeyword())) {
+            String kw = query.getKeyword().trim();
+            wrapper.and(w -> w.like(PropertyRepair::getDescription, kw).or().like(PropertyRepair::getRemark, kw));
+        }
+    }
+
+    /**
+     * 受理报修：待受理（0）→ 处理中（1）。可同时指派责任人。
+     */
+    @Operation(summary = "受理报修（待受理 → 处理中）")
+    @Log(title = "业主报修", type = "UPDATE")
+    @PostMapping("/{id}/accept")
+    public Result<Void> accept(@PathVariable("id") Long id,
+                               @RequestBody(required = false) Map<String, Object> body) {
+        PropertyRepair entity = requireRepair(id);
+        int current = handleStatusOf(entity);
+        if (current != 0) {
+            throw new BusinessException(400, "当前状态为「" + handleStatusText(current) + "」，只有待受理的报修单可以受理");
+        }
+        entity.setHandleStatus(1);
+        Long ownerId = longValue(body, "ownerId");
+        if (ownerId != null) {
+            entity.setOwnerId(ownerId);
+        }
+        entity.setRemark(appendRemark(entity.getRemark(), "受理", bodyText(body, "remark")));
+        propertyRepairService.updateById(entity);
+        return Result.ok();
+    }
+
+    /**
+     * 处理完成：处理中（1）→ 待复核（2）。
+     */
+    @Operation(summary = "处理完成（处理中 → 待复核）")
+    @Log(title = "业主报修", type = "UPDATE")
+    @PostMapping("/{id}/finish")
+    public Result<Void> finish(@PathVariable("id") Long id,
+                               @RequestBody(required = false) Map<String, Object> body) {
+        PropertyRepair entity = requireRepair(id);
+        int current = handleStatusOf(entity);
+        if (current != 1) {
+            throw new BusinessException(400, "当前状态为「" + handleStatusText(current) + "」，只有处理中的报修单可以提交完成");
+        }
+        entity.setHandleStatus(2);
+        entity.setRemark(appendRemark(entity.getRemark(), "处理完成", bodyText(body, "remark")));
+        propertyRepairService.updateById(entity);
+        return Result.ok();
+    }
+
+    /**
+     * 复核：待复核（2）→ 已完成（3）；pass=false 表示复核不通过，退回处理中（1）。
+     * body 未传 pass 时按通过处理（按钮默认动作是「确认完成」）。
+     */
+    @Operation(summary = "复核报修（待复核 → 已完成 / 退回处理中）")
+    @Log(title = "业主报修", type = "UPDATE")
+    @PostMapping("/{id}/review")
+    public Result<Void> review(@PathVariable("id") Long id,
+                               @RequestBody(required = false) Map<String, Object> body) {
+        PropertyRepair entity = requireRepair(id);
+        int current = handleStatusOf(entity);
+        if (current != 2) {
+            throw new BusinessException(400, "当前状态为「" + handleStatusText(current) + "」，只有待复核的报修单可以复核");
+        }
+        Object passFlag = body == null ? null : body.get("pass");
+        boolean pass = !(passFlag instanceof Boolean b && !b)
+                && !(passFlag instanceof String s && "false".equalsIgnoreCase(s.trim()));
+        entity.setHandleStatus(pass ? 3 : 1);
+        entity.setRemark(appendRemark(entity.getRemark(), pass ? "复核通过" : "复核退回", bodyText(body, "remark")));
+        propertyRepairService.updateById(entity);
+        return Result.ok();
+    }
+
+    private PropertyRepair requireRepair(Long id) {
+        PropertyRepair entity = id == null ? null : propertyRepairService.getById(id);
+        if (entity == null) {
+            throw new BusinessException(400, "报修单不存在或已删除");
+        }
+        return entity;
+    }
+
+    /** 历史数据 handle_status 可能为 null，按「待受理」对待，避免老数据卡在流转之外 */
+    private static int handleStatusOf(PropertyRepair entity) {
+        return entity.getHandleStatus() == null ? 0 : entity.getHandleStatus();
+    }
+
+    private static String handleStatusText(int handleStatus) {
+        return switch (handleStatus) {
+            case 0 -> "待受理";
+            case 1 -> "处理中";
+            case 2 -> "待复核";
+            case 3 -> "已完成";
+            default -> "未知状态";
+        };
+    }
+
+    /** 流转痕迹写进备注尾部，形如「[受理 2026-12-20 10:31 管理员] xxx」；超长截断到列宽 512 */
+    private static String appendRemark(String oldRemark, String action, String extra) {
+        String stamp = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String operator = com.property_management.common.context.UserContext.getUsername();
+        String line = "[" + action + " " + stamp + (operator == null || operator.isBlank() ? "" : " " + operator) + "]"
+                + (extra == null || extra.isBlank() ? "" : " " + extra.trim());
+        String merged = oldRemark == null || oldRemark.isBlank() ? line : oldRemark.trim() + "\n" + line;
+        return merged.length() > 512 ? merged.substring(merged.length() - 512) : merged;
+    }
+
+    private static Long longValue(Map<String, Object> body, String key) {
+        Object value = body == null ? null : body.get(key);
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && text.trim().matches("\\d+")) {
+            return Long.valueOf(text.trim());
+        }
+        return null;
+    }
+
+    private static String bodyText(Map<String, Object> body, String key) {
+        Object value = body == null ? null : body.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
 }

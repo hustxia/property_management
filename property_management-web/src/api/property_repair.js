@@ -49,3 +49,25 @@ export function deletePropertyRepair(id) {
 }
 // <gen:end key="api-fns">
 // ===== 以下为手写区：自定义请求写在这里，重新生成不会被覆盖 =====
+// 流转动作：后端带状态校验，非法流转返回 400（例如重复受理、跳过处理直接复核）
+export function acceptPropertyRepair(id, data) {
+  return request({
+    url: `/api/demo/property_repair/${id}/accept`,
+    method: 'post',
+    data: data || {}
+  })
+}
+export function finishPropertyRepair(id, data) {
+  return request({
+    url: `/api/demo/property_repair/${id}/finish`,
+    method: 'post',
+    data: data || {}
+  })
+}
+export function reviewPropertyRepair(id, data) {
+  return request({
+    url: `/api/demo/property_repair/${id}/review`,
+    method: 'post',
+    data: data || {}
+  })
+}

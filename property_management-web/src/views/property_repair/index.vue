@@ -11,6 +11,43 @@
         <span class="meta-pill">{{ total }} 条记录</span>
       </div>
     </div>
+    <!-- 筛选卡：查询条件与导出共用同一份，保证「看到多少条、导出多少条」 -->
+    <el-card shadow="never" class="filter-card">
+      <el-form :inline="true" :model="filters" @submit.prevent>
+        <el-form-item label="报修单号">
+          <el-input v-model="filters.repairNo" placeholder="单号模糊匹配" clearable style="width: 160px" @keyup.enter="handleSearch" />
+        </el-form-item>
+        <el-form-item label="关键字">
+          <el-input v-model="filters.keyword" placeholder="描述/备注" clearable style="width: 160px" @keyup.enter="handleSearch" />
+        </el-form-item>
+        <el-form-item label="报修类型">
+          <el-select v-model="filters.repairType" clearable placeholder="全部" style="width: 140px">
+            <el-option v-for="d in enumMap.repairType || []" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="处理状态">
+          <el-select v-model="filters.handleStatus" clearable placeholder="全部" style="width: 130px">
+            <el-option v-for="d in enumMap.handleStatus || []" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="紧急程度">
+          <el-select v-model="filters.urgency" clearable placeholder="全部" style="width: 120px">
+            <el-option v-for="d in enumMap.urgency || []" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="房屋">
+          <el-select v-model="filters.houseId" clearable filterable remote placeholder="输入关键字搜索" style="width: 180px"
+            :remote-method="kw => vvSearchRef('houseId', 'property_house', 'house_no', kw)" :loading="vvRefLoading['houseId']">
+            <el-option v-for="o in vvRefOptions['houseId'] || []" :key="o.id" :label="o.label" :value="o.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" icon="Search" @click="handleSearch">查询</el-button>
+          <el-button icon="Refresh" @click="handleReset">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
     <!-- 列表 -->
     <el-card shadow="never" class="table-card">
       <template #header><div class="card-header">
@@ -37,8 +74,13 @@
         <el-table-column prop="repairType" label="报修类型" min-width="140" show-overflow-tooltip  :formatter="(r)=>enumText('repairType', r.repairType)" />
         <el-table-column prop="description" label="描述" min-width="140" show-overflow-tooltip />
         <el-table-column prop="urgency" label="紧急程度" width="110" align="right" show-overflow-tooltip  :formatter="(r)=>enumText('urgency', r.urgency)" />
-        <el-table-column prop="handleStatus" label="处理状态" min-width="130" show-overflow-tooltip
-          :formatter="(row) => enumText('handleStatus', row.handleStatus)" />
+        <el-table-column prop="handleStatus" label="处理状态" width="120" align="center">
+          <template #default="{ row }">
+            <el-tag :type="handleStatusTag(row.handleStatus)" size="small" effect="plain">
+              {{ enumText('handleStatus', handleStatusValue(row.handleStatus)) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="sort" label="排序" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" min-width="130" show-overflow-tooltip
           :formatter="(row) => enumText('status', row.status)" />
@@ -51,9 +93,12 @@
         <el-table-column prop="expireDate" label="失效日期" width="120" align="center" />
         <el-table-column prop="attachmentCount" label="附件数" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
-        <el-table-column label="操作" width="216" fixed="right" align="center">
+        <el-table-column label="操作" width="300" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="text" @click="openDetail(row)">详情</el-button>
+            <el-button v-if="handleStatusValue(row.handleStatus) === 0" v-hasPermi="['property_management_property_repair:edit']" type="text" @click="handleAccept(row)">受理</el-button>
+            <el-button v-if="handleStatusValue(row.handleStatus) === 1" v-hasPermi="['property_management_property_repair:edit']" type="text" @click="handleFinish(row)">完成</el-button>
+            <el-button v-if="handleStatusValue(row.handleStatus) === 2" v-hasPermi="['property_management_property_repair:edit']" type="text" @click="handleReview(row)">复核</el-button>
             <el-button v-hasPermi="['property_management_property_repair:edit']" type="text" @click="openDialog(row)">编辑</el-button>
             <el-button v-hasPermi="['property_management_property_repair:remove']" type="text" class="danger-btn" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -105,7 +150,7 @@
           <el-col :span="12">
         <el-form-item label="处理状态" prop="handleStatus">
           <el-select v-model="form.handleStatus" placeholder="请选择处理状态" clearable style="width: 100%">
-            <el-option v-for="d in enumMap.status || []" :key="d.value" :label="d.label" :value="d.value" />
+            <el-option v-for="d in enumMap.handleStatus || []" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
           </el-col>
@@ -259,7 +304,10 @@ import {
   exportPropertyRepair,
   createPropertyRepair,
   updatePropertyRepair,
-  deletePropertyRepair
+  deletePropertyRepair,
+  acceptPropertyRepair,
+  finishPropertyRepair,
+  reviewPropertyRepair
 } from '@/api/property_repair'
 // 字典兜底、唯一性查重、导入失败明细下载都直接用通用 request，不依赖宿主是否提供专用 api 模块
 import request from '@/utils/request'
@@ -293,6 +341,15 @@ export default {
       list: [],
       total: 0,
       query: { page: 1, size: 10 },
+      // 筛选条件独立存放：handleReset 只清这里，不动分页大小
+      filters: {
+        repairNo: '',
+        keyword: '',
+        repairType: undefined,
+        handleStatus: undefined,
+        urgency: undefined,
+        houseId: undefined
+      },
       dialogVisible: false,
       submitting: false,
       detailVisible: false,
@@ -351,7 +408,7 @@ export default {
     async fetchList() {
       this.loading = true
       try {
-        const res = await getPropertyRepairList(this.query)
+        const res = await getPropertyRepairList({ ...this.query, ...this.filters })
         // api 层 getPropertyRepairList 以 toPageData 包装：data 里是 {list,total}，不是 MP 原始 {records,total}
         this.list = res.data.list || res.data.records || []
         this.total = res.data.total || 0
@@ -368,6 +425,14 @@ export default {
     },
     handleReset() {
       this.query = { page: 1, size: this.query.size }
+      this.filters = {
+        repairNo: '',
+        keyword: '',
+        repairType: undefined,
+        handleStatus: undefined,
+        urgency: undefined,
+        houseId: undefined
+      }
       this.fetchList()
     },
     handleSizeChange(size) {
@@ -418,7 +483,7 @@ export default {
     },
     async handleExport() {
       try {
-        const res = await exportPropertyRepair(this.query)
+        const res = await exportPropertyRepair({ ...this.query, ...this.filters })
         const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
@@ -459,6 +524,69 @@ export default {
     // </codegen-polish:methods>
     // <gen:end key="vue-methods">
     // ===== 以下为手写区：自定义方法写在这里，重新生成不会被覆盖 =====
+    // 历史数据 handle_status 可能为空，统一按「待受理」看待
+    handleStatusValue(value) {
+      return value === undefined || value === null || value === '' ? 0 : Number(value)
+    },
+    handleStatusTag(value) {
+      return ['info', '', 'warning', 'success'][this.handleStatusValue(value)] || 'info'
+    },
+    async handleAccept(row) {
+      try {
+        await this.$confirm(`确认受理报修单「${row.repairNo || row.id}」吗？受理后状态变为处理中`, '受理确认', { type: 'info' })
+      } catch (e) { return }
+      try {
+        await acceptPropertyRepair(row.id, { ownerId: row.ownerId })
+        this.$message.success('已受理')
+        this.fetchList()
+      } catch (e) { /* 拦截器已提示 */ }
+    },
+    async handleFinish(row) {
+      try {
+        await this.$confirm(`确认报修单「${row.repairNo || row.id}」已处理完成吗？确认后进入待复核`, '提交完成', { type: 'warning' })
+      } catch (e) { return }
+      try {
+        await finishPropertyRepair(row.id)
+        this.$message.success('已提交完成，等待复核')
+        this.fetchList()
+      } catch (e) { /* 拦截器已提示 */ }
+    },
+    async handleReview(row) {
+      try {
+        await this.$confirm(`报修单「${row.repairNo || row.id}」处理完成，请确认复核结果`, '复核', {
+          confirmButtonText: '复核通过',
+          cancelButtonText: '退回处理',
+          distinguishCancelAndClose: true,
+          type: 'warning'
+        })
+      } catch (action) {
+        // 点右上角关闭不做任何事；只有明确点「退回处理」才走退回
+        if (action !== 'cancel') return
+        await this.reviewReject(row)
+        return
+      }
+      try {
+        await reviewPropertyRepair(row.id, { pass: true })
+        this.$message.success('复核通过，报修单已完成')
+        this.fetchList()
+      } catch (e) { /* 拦截器已提示 */ }
+    },
+    async reviewReject(row) {
+      let reason = ''
+      try {
+        const res = await this.$prompt('请填写退回原因', '退回处理', {
+          confirmButtonText: '退回',
+          cancelButtonText: '取消',
+          inputValidator: v => (v && v.trim() ? true : '退回原因必填')
+        })
+        reason = res.value
+      } catch (e) { return }
+      try {
+        await reviewPropertyRepair(row.id, { pass: false, remark: reason })
+        this.$message.success('已退回处理中')
+        this.fetchList()
+      } catch (e) { /* 拦截器已提示 */ }
+    },
   }
 }
 </script>
@@ -750,6 +878,8 @@ export default {
 .detail-value {
   color: var(--app-text);
   word-break: break-all;
+  /* 流转痕迹写在备注里，按行展示才看得清时间轴 */
+  white-space: pre-line;
 }
 
 .import-result {
