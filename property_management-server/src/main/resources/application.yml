@@ -1,0 +1,73 @@
+server:
+  port: 8141
+
+spring:
+  application:
+    name: property_management-server
+  profiles:
+    # 本机私有配置（数据库密码等）放 application-local.yml，不提交仓库
+    include: local
+  datasource:
+    # V6.2：环境变量优先（容器/CI 场景），冒号后默认值=本机直连（与旧版明文一致）
+    url: ${DB_URL:jdbc:mysql://localhost:3306/property_management?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.property_management.entity
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# 操作日志的 IP 归属地：先查 classpath:/ip/ip2region.db 离线库，查不到才走在线接口
+# 内网/本机不发请求；结果缓存 24h，失败负缓存 5min
+app:
+  ip-region:
+    enabled: true
+    offline: true
+    api: http://ip-api.com/json/{ip}?lang=zh-CN
+    timeout-ms: 3000
+    # proxy: http://127.0.0.1:7890   # 需要走代理才配，不配则强制直连
+
+logging:
+  level:
+    com.property_management: info
+
+# V6.4 登录会话：token 持久化 sys_session，滑动续期；改短便于验证过期清理
+# V6.4 安全加固：登录限流（IP+账号滑动窗口，60s 内 5 次失败锁 300s，内存实现）、
+# 单用户互踢（后登录顶掉先登录，旧 token 返回 401 + 业务码 4011）、密码强度策略
+auth:
+  session-hours: 24
+  login-rate-limit:
+    enabled: true
+    window-seconds: 60
+    max-failures: 5
+    lock-seconds: 300
+  kick-enabled: true
+  # 密码强度：新增/重置密码校验；require-letter-and-digit 默认关（兼容默认口令 123456），pattern 为空=不启用正则
+  password-policy:
+    min-length: 6
+    require-letter-and-digit: false
+    pattern: ""
+
+  # V9.17 接口限流多实例外化（可选）：默认计数器是单实例内存固定窗口，多实例部署时
+  # 各实例独立计数，实际阈值会被放大 N 倍。产物保持零第三方依赖，不生成 Redis 类；
+  # 业务方如需分布式限流：在目标工程自行加 spring-boot-starter-data-redis，实现
+  # com.property_management.common.auth.AuthContextFilter.RateLimitCounter 接口并注册为 Spring bean，
+  # AuthContextFilter 通过 @Autowired(required=false) 自动接管，未注册则仍用内存实现。
+  # 计数用 Redis INCR + EXPIRE 原子操作（两步之间崩溃会留下永不过期的 key）：
+  # Lua: local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n
+  # 调用: redisTemplate.execute(script, List.of(key), windowSeconds) 返回计数，超限按 PTTL 换算剩余秒数。

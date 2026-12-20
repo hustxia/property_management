@@ -1,0 +1,15 @@
+target/
+build/
+*.jar
+logs/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# 本机私有配置
+application-local.yml
+# 生成器产物与备份
+.gen-artifacts/
+.gen-backup/
+.gen-verify/

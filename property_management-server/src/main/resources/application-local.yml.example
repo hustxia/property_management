@@ -1,0 +1,8 @@
+# 本机私有配置（复制为 application-local.yml 后填写，该文件不入库）
+spring:
+  datasource:
+    password: 你的本机数据库密码
+
+logging:
+  level:
+    com.property_management: debug

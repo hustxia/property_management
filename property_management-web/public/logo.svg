@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="物业管理系统">
+  <defs>
+    <linearGradient id="pmGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF7A5C"/>
+      <stop offset="0.55" stop-color="#F04438"/>
+      <stop offset="1" stop-color="#C81E14"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="url(#pmGrad)"/>
+  <rect x="1" y="1" width="46" height="46" rx="11" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <path d="M11.5 22.5 24 12.5 36.5 22.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="15" y="23" width="7.6" height="14.5" rx="1.5" fill="#FFFFFF"/>
+  <rect x="25.4" y="23" width="7.6" height="14.5" rx="1.5" fill="#FFFFFF" fill-opacity="0.82"/>
+  <rect x="17.4" y="26.2" width="2.8" height="2.8" rx="0.8" fill="#E23A2E"/>
+  <rect x="27.8" y="26.2" width="2.8" height="2.8" rx="0.8" fill="#E23A2E"/>
+  <rect x="17.4" y="31" width="2.8" height="2.8" rx="0.8" fill="#E23A2E"/>
+  <rect x="27.8" y="31" width="2.8" height="2.8" rx="0.8" fill="#E23A2E"/>
+</svg>
