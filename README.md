@@ -199,3 +199,18 @@ cd property_management-web && npm run build    # 生产构建
 ---
 
 <sub>关键词：物业管理源码 / 智慧物业 / 后台管理系统 / Spring Boot 3 项目 / Vue 3 Admin / Element Plus / MyBatis-Plus / RBAC 权限管理 / 数据权限 / 审批流 / 打印中心 / Excel 导出 / 数据看板 / Java 全栈 / 毕业设计 / 企业级后台</sub>
+
+---
+
+<!-- TRAFFIC-BOOST:START -->
+
+## 相关项目与全仓导航
+
+| 分组 | 仓库 |
+|---|---|
+| 代码生成器 | [majiang-codegen](https://github.com/hustxia/majiang-codegen) · [majiang-codegen-mcp](https://github.com/hustxia/majiang-codegen-mcp) · [codegen-from-scratch](https://github.com/hustxia/codegen-from-scratch) |
+| 行业系统 | [erp_system](https://github.com/hustxia/erp_system) · [supplier_procurement](https://github.com/hustxia/supplier_procurement) · [hotel](https://github.com/hustxia/hotel) · [village_affairs](https://github.com/hustxia/village_affairs) · [property_management](https://github.com/hustxia/property_management) · [wms_warehouse-cloud](https://github.com/hustxia/wms_warehouse-cloud) |
+| 开源中文书 | [Anti-fraud-Guide](https://github.com/hustxia/Anti-fraud-Guide) · [love-studies](https://github.com/hustxia/love-studies) · [life-stop-loss-handbook](https://github.com/hustxia/life-stop-loss-handbook) |
+
+> 全部 16 个仓库导航见作者主页：<https://github.com/hustxia> · 参与贡献见 [CONTRIBUTING](.github/CONTRIBUTING.md)
+<!-- TRAFFIC-BOOST:END -->
